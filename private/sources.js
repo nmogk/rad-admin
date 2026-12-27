@@ -100,6 +100,47 @@ SrcViewModel.prototype.newSourceHandler = function () {
     return false;
 }
 
+// Keep the copy separate from both the selected row and the new-source draft.
+var sourceCopy = {
+    originalName: ko.observable(''),
+    name: ko.observable(''),
+    error: ko.observable(''),
+    saving: ko.observable(false),
+    submit: function () {
+        var self = this;
+        if (self.saving()) { return; }
+        var name = self.name().trim();
+        if (!name || name === self.originalName().trim()) {
+            self.error('Choose a different name for the copy.');
+            return;
+        }
+        self.error('');
+        self.saving(true);
+        $.ajax({
+            url: '/sources/new',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({ copyFrom: self.id, name: name }),
+            success: function (data) {
+                window.location.href = data.redirect || '/sources';
+            },
+            error: function (jqXHR) {
+                self.saving(false);
+                self.error((jqXHR.responseJSON && jqXHR.responseJSON.error) || 'Error copying source');
+            }
+        });
+    }
+};
+
+SrcViewModel.prototype.copySource = function () {
+    if (!this.id() || sourceCopy.saving()) { return; }
+    sourceCopy.id = this.id();
+    sourceCopy.originalName(this.name() || '');
+    sourceCopy.name('');
+    sourceCopy.error('');
+    bsModalShow('#copySourceModal', { backdrop: 'static' });
+};
+
 /**
  * Performs initialization functions after page loads.
  */
@@ -113,6 +154,7 @@ function searchInit() {
     }
     ko.applyBindings(blankSrcViewModel, $("#newSourceModal")[0]);
     initBootstrapWidgets("#newSourceModal");
+    ko.applyBindings(sourceCopy, document.getElementById('copySourceModal'));
 
     if (queryString.q !== undefined) {
         queryString.q = queryString["q"].replace(/%3A/g, ":");

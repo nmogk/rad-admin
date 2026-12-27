@@ -65,6 +65,7 @@
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end" role="menu" aria-label="operations menu" tabindex=0>
                       <li role="presentation"><a class="dropdown-item" role="menuitem" href="#" data-bind="click: editSource"><span class="bi bi-pencil"></span> Edit</a></li>
+                      <li role="presentation" data-bind="visible: id"><a class="dropdown-item" role="menuitem" href="#" data-bind="click: copySource"><span class="bi bi-copy"></span> Copy with new name</a></li>
                       {{#if deletable}}<li role="presentation"><a class="dropdown-item" role="menuitem" href="#" data-bind="click: deleteSource"><span class="bi bi-trash3"></span> Delete source</a></li>{{/if}}
                     </ul>
                   </div>
@@ -103,6 +104,8 @@
         {{> newSourceModal}}
 
         {{> editSourceModal}}
+
+        {{> copySourceModal}}
 
         {{> adminHelp}}
 
