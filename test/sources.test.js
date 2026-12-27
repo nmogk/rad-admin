@@ -125,6 +125,67 @@ describe('Sources Routes', function () {
         });
     });
 
+    describe('POST /new (copy source)', function () {
+        async function copy(name, copyFrom = 'abc-123') {
+            var req = mockReq({
+                method: 'POST',
+                body: { copyFrom: copyFrom, name: name, city: 'Ignored' },
+                user: mockUser()
+            });
+            var res = mockRes();
+            await findHandler(sourcesRouter, 'post', '/new')(req, res);
+            return res;
+        }
+
+        it('copies the stored fields under a new name and redirects to the new ID', async function () {
+            var original = {
+                id: 'abc-123', name: 'Original', city: 'Springfield', address: '123 Main St',
+                state: 'IL', zip: '62701', telephone: '123', fax: '456',
+                email: 'editor@example.org', website: 'https://example.org', _version_: 22
+            };
+            solrClientStub.get.resolves({ response: { docs: [original] } });
+            solrClientStub.add.resolves({});
+
+            var res = await copy('  New Journal  ');
+
+            expect(solrClientStub.get.calledOnce).to.be.true;
+            var params = new URLSearchParams(solrClientStub.get.firstCall.args[1]);
+            expect(params.get('q')).to.equal('id:"abc-123"');
+            expect(solrClientStub.add.calledOnce).to.be.true;
+            var doc = solrClientStub.add.firstCall.args[0];
+            expect(doc.id).to.be.a('string').and.not.equal(original.id);
+            expect(doc).to.deep.equal({
+                id: doc.id, name: 'New Journal', city: 'Springfield', address: '123 Main St',
+                state: 'IL', zip: '62701', telephone: '123', fax: '456',
+                email: 'editor@example.org', website: 'https://example.org'
+            });
+            expect(original.name).to.equal('Original');
+            expect(decodeURIComponent(res._json.redirect)).to.include('id:"' + doc.id + '"');
+            expect(auditLoggerStub.info.calledOnce).to.be.true;
+        });
+
+        it('rejects a blank ID instead of falling back to normal creation', async function () {
+            expect((await copy('New', '   ')).statusCode).to.equal(400);
+            expect(solrClientStub.get.called).to.be.false;
+            expect(solrClientStub.add.called).to.be.false;
+        });
+
+        it('rejects a blank or unchanged name without adding a source', async function () {
+            solrClientStub.get.resolves({ response: { docs: [{ name: 'Original' }] } });
+            expect((await copy('   ')).statusCode).to.equal(400);
+            expect((await copy(' Original ')).statusCode).to.equal(400);
+            expect(solrClientStub.add.called).to.be.false;
+        });
+
+        it('does not create an empty copy when the original is gone or unavailable', async function () {
+            solrClientStub.get.onFirstCall().resolves({ response: { docs: [] } });
+            solrClientStub.get.onSecondCall().rejects(new Error('Solr down'));
+            expect((await copy('New')).statusCode).to.equal(404);
+            expect((await copy('New')).statusCode).to.equal(500);
+            expect(solrClientStub.add.called).to.be.false;
+        });
+    });
+
     describe('POST /:id (edit)', function () {
 
         it('should return JSON error on Solr get failure', async function () {

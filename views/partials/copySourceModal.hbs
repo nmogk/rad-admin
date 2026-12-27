@@ -1,0 +1,20 @@
+<div class="modal fade" id="copySourceModal" role="dialog" tabindex="-1" aria-labelledby="copySourceTitle">
+    <div class="modal-dialog">
+        <form class="modal-content" data-bind="submit: submit">
+            <div class="modal-header">
+                <h4 class="modal-title" id="copySourceTitle">Copy Source: <span data-bind="text: originalName"></span></h4>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" data-bind="disable: saving"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-danger" role="alert" style="display:none" data-bind="visible: error, text: error"></div>
+                <label for="copySourceName">New name</label>
+                <input class="form-control" id="copySourceName" type="text" required data-bind="textInput: name, disable: saving">
+                <p class="form-text">The original source will stay unchanged. You can edit the copy after saving.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="submit" class="btn btn-info" data-bind="disable: saving">Create copy</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-bind="disable: saving">Cancel</button>
+            </div>
+        </form>
+    </div>
+</div>

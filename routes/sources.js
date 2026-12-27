@@ -35,7 +35,38 @@ router.post('/new', async function (req, res, next) {
         return;
     }
 
-    var doc = buildDoc(req.body);
+    var doc;
+    var copyFrom = req.body.copyFrom;
+    if (copyFrom !== undefined) {
+        var name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+        if (!name || typeof copyFrom !== 'string' || !copyFrom.trim()) {
+            return res.status(400).json({ error: 'An existing source and a new name are required.' });
+        }
+
+        // Fetch the full record even when the search results only included selected fields.
+        var params = new URLSearchParams({
+            q: 'id:"' + copyFrom.replace(/["\\]/g, '\\$&') + '"',
+            rows: '1'
+        });
+        var original;
+        try {
+            var result = await client.get('select', params.toString());
+            original = result.response.docs[0];
+        } catch (err) {
+            console.log(err);
+            return res.status(500).json({ error: 'Unable to load the source to copy.' });
+        }
+        if (!original) {
+            return res.status(404).json({ error: 'The source to copy was not found.' });
+        }
+        if (name === String(original.name).trim()) {
+            return res.status(400).json({ error: 'Choose a different name for the copy.' });
+        }
+        doc = buildDoc(original);
+        doc.name = name;
+    } else {
+        doc = buildDoc(req.body);
+    }
     doc.id = randomUUID();
 
     try {
@@ -48,6 +79,10 @@ router.post('/new', async function (req, res, next) {
 
     auditLogger.info(req.user.email + " added a new source:\n" + JSON.stringify(doc));
     req.flash('yay', 'New source successfully added.');
+    if (copyFrom !== undefined) {
+        // A name search can also match the original. Show just the new record for editing.
+        return res.json({ redirect: '/sources?rows=1&q=id:' + encodeURIComponent('"' + doc.id + '"') });
+    }
     var encodedName = encodeURIComponent('"' + doc.name + '"');
     res.json({ redirect: '/sources?rows=1&q=name:' + encodedName });
 });
